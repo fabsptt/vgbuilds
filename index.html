@@ -9,6 +9,7 @@
 <style>
 :root{--bg:#161d27;--panel:#1f2937;--panel2:#273446;--line:#364457;--text:#ebe4d2;--mute:#9aa6b6;--brass:#c49a4a;--wine:#8f3a48;--ok:#6fae7c;color-scheme:dark}
 *{box-sizing:border-box}
+[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--text);font:400 16px/1.5 "Alegreya Sans",system-ui,sans-serif}
 h1,h2,h3{font-family:Alegreya,Georgia,serif;margin:0}
 header{display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between;padding:20px 5vw;border-bottom:2px solid var(--brass);background:var(--panel)}
@@ -75,19 +76,40 @@ label{display:flex;flex-direction:column;gap:3px;font-size:14px;color:var(--mute
 .alt:hover{border-color:var(--wine)}
 .alt img{width:34px;height:34px}
 h3.sec{font-size:19px;margin:6px 0 8px;color:var(--brass)}
+.tabs{display:flex;gap:6px;padding:12px 5vw 0;max-width:1300px;margin:0 auto}
+.tab{background:none;border:0;border-bottom:3px solid transparent;color:var(--mute);font:700 18px "Alegreya",serif;padding:8px 14px;cursor:pointer}
+.tab.on{color:var(--text);border-color:var(--brass)}
+.erow{display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px;margin-bottom:8px}
+.erow .en{flex:1 1 160px}
+.erow .qt{flex-direction:row;align-items:center;gap:6px}
+.erow .qt input{width:64px}
+.erow .ck{flex-direction:row;align-items:center;gap:5px}
+.erow .note{flex:2 1 200px}
+.vb{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px;margin-bottom:10px}
+.vb .items{margin-top:6px}
+.nlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:4px 16px}
+.nlist .vi{margin:0}
+.qty{margin-left:auto;font:700 18px Alegreya,serif;color:var(--brass);white-space:nowrap}
+.pk-row{display:flex;gap:10px;align-items:center;width:100%;text-align:left;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px;margin-bottom:6px;color:var(--text);font:inherit;cursor:pointer}
+.pk-row:hover{border-color:var(--brass)}
 @media (prefers-reduced-motion:no-preference){.card{transition:border-color .15s}.card:hover{border-color:var(--brass)}}
 </style>
 </head>
 <body>
 <header>
   <div><h1>Velha Guarda · Builds</h1><p>As builds da guilda para Albion Online.</p></div>
-  <div class="row">
+  <div class="row" id="hb">
     <button class="btn" id="imp">Importar</button>
     <button class="btn" id="exp">Exportar as minhas</button>
     <button class="btn pri" id="new">Nova build</button>
   </div>
 </header>
+<nav class="tabs" aria-label="Secções">
+  <button class="tab on" data-t="builds">Builds</button>
+  <button class="tab" data-t="comps">Composições de grupo</button>
+</nav>
 <main>
+<section id="tab-builds">
   <div class="filters">
     <input id="q" type="search" placeholder="Pesquisar por nome ou autor" aria-label="Pesquisar">
     <select id="ft" aria-label="Tipo de conteúdo"><option value="">Todos os conteúdos</option></select>
@@ -95,6 +117,18 @@ h3.sec{font-size:19px;margin:6px 0 8px;color:var(--brass)}
     <select id="fo" aria-label="Ordenar"><option value="new">Mais recentes</option><option value="name">Nome</option></select>
   </div>
   <div class="grid" id="list"></div>
+</section>
+<section id="tab-comps" hidden>
+  <p class="msg" style="margin:4px 0 12px">Junta builds numa composição para um evento, marca as opcionais e vê a lista de itens que a guilda precisa de ter.</p>
+  <div class="filters">
+    <input id="cq" type="search" placeholder="Pesquisar por nome, tag ou autor" aria-label="Pesquisar composições">
+    <select id="cc" aria-label="Categoria"><option value="">Todas as categorias</option></select>
+    <button class="btn" id="cimp">Importar</button>
+    <button class="btn" id="cexp">Exportar as minhas</button>
+    <button class="btn pri" id="cnew">Nova composição</button>
+  </div>
+  <div class="grid" id="clist"></div>
+</section>
 </main>
 
 <dialog id="ed"><div class="dlg">
@@ -128,6 +162,37 @@ h3.sec{font-size:19px;margin:6px 0 8px;color:var(--brass)}
     <button class="btn danger" id="p-clear">Limpar slot</button>
     <button class="btn" id="p-close">Fechar</button>
   </div>
+</div></dialog>
+
+<dialog id="ce"><div class="dlg">
+  <h2 id="cet">Nova composição</h2>
+  <div class="fields">
+    <label>Título<input id="c-name" maxlength="90" placeholder="Ex.: Dungeons abissais de sábado"></label>
+    <label>Categoria<select id="c-cat"></select></label>
+    <label>Data do evento (opcional)<input id="c-date" type="date"></label>
+    <label>Organizador<input id="c-author" maxlength="40"></label>
+  </div>
+  <label>Tags (separadas por vírgula)<input id="c-tags" maxlength="120" placeholder="solo, fama, T8"></label>
+  <label>Descrição<textarea id="c-desc" rows="3" maxlength="800" placeholder="Ponto de encontro, regras, loot split…"></textarea></label>
+  <div class="row" style="justify-content:space-between"><h3 class="sec" style="margin:0">Builds do grupo</h3><span class="tag g" id="c-sum"></span></div>
+  <div id="c-entries"></div>
+  <div><button class="btn" id="c-add">Adicionar build</button></div>
+  <div class="row" style="justify-content:flex-end"><button class="btn" id="c-cancel">Cancelar</button><button class="btn pri" id="c-save">Guardar composição</button></div>
+</div></dialog>
+
+<dialog id="cp"><div class="dlg">
+  <h2>Adicionar build</h2>
+  <input id="cp-q" type="search" placeholder="Pesquisar builds" aria-label="Pesquisar builds">
+  <div id="cp-list" style="max-height:50vh;overflow:auto"></div>
+  <div class="row" style="justify-content:flex-end"><button class="btn" id="cp-close">Fechar</button></div>
+</div></dialog>
+
+<dialog id="cv"><div class="dlg">
+  <div class="row" style="justify-content:space-between"><h2 id="cvt"></h2><button class="btn" id="cv-close">Fechar</button></div>
+  <div class="row" id="cvmeta"></div><p class="msg" id="cvdesc" style="margin:0"></p>
+  <h3 class="sec">Builds</h3><div id="cvb"></div>
+  <div class="row" style="justify-content:space-between"><h3 class="sec" style="margin:0">Itens necessários</h3><div class="row"><button class="btn" id="cv-copy">Copiar lista</button><button class="btn pri" id="cv-save" hidden>Guardar na minha lista</button></div></div>
+  <div class="nlist" id="cvn"></div>
 </div></dialog>
 
 <dialog id="vw"><div class="dlg">
@@ -290,6 +355,120 @@ function view(b){
 }
 $("#vclose").onclick=()=>$("#vw").close();
 
+// ---- composições de grupo ----
+const CATS=["Dungeon Abissal (2v2)","Dungeon de grupo","Dungeon solo","Fama (grupo)","Avalon","Zona de Batalha","ZvZ","Gank","Roaming","Outro"];
+let gcomps=[],lcomps=[],ccur=null,cv=null;
+const loadC=()=>{try{return JSON.parse(localStorage.getItem("vg-comps")||"[]")}catch{return[]}};
+const storeC=()=>{try{localStorage.setItem("vg-comps",JSON.stringify(lcomps))}catch{}};
+const allC=()=>[...gcomps.map(c=>({...c,_g:1})),...lcomps];
+const resB=e=>(e.g?guild.find(x=>x.id===e.ref):null)||e.build||null;
+const tierTxt=id=>{const m=id.match(/^T(\d)_.*?(?:@(\d))?$/);return m?"T"+m[1]+(m[2]?"."+m[2]:""):""};
+const totals=c=>{let r=0,o=0;for(const e of c.entries||[]){e.opt?o+=e.qty:r+=e.qty}return[r,o]};
+function needs(c){const m=new Map();
+  for(const e of c.entries||[]){const b=resB(e);if(!b)continue;
+    for(const[k]of SLOTS){const id=b.slots?.[k];if(!id)continue;const x=m.get(id)||{id,k,r:0,o:0};e.opt?x.o+=e.qty:x.r+=e.qty;m.set(id,x)}}
+  const ord=k=>SLOTS.findIndex(s=>s[0]===k);
+  return[...m.values()].sort((a,b)=>ord(a.k)-ord(b.k)||nameOf(a.id).localeCompare(nameOf(b.id)))}
+async function enc(o){const cs=new CompressionStream("deflate-raw"),w=cs.writable.getWriter();w.write(new TextEncoder().encode(JSON.stringify(o)));w.close();
+  const u=new Uint8Array(await new Response(cs.readable).arrayBuffer());let t="";u.forEach(c=>t+=String.fromCharCode(c));
+  return btoa(t).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"")}
+async function dec(t){const u=Uint8Array.from(atob(t.replace(/-/g,"+").replace(/_/g,"/")),c=>c.charCodeAt(0));
+  const ds=new DecompressionStream("deflate-raw"),w=ds.writable.getWriter();w.write(u);w.close();return JSON.parse(await new Response(ds.readable).text())}
+
+function renderC(){
+  const q=$("#cq").value.toLowerCase(),fc=$("#cc").value;
+  const a=allC().filter(c=>(!q||(c.name+" "+(c.tags||"")+" "+(c.author||"")).toLowerCase().includes(q))&&(!fc||c.category===fc)).sort((x,y)=>(y.created||0)-(x.created||0));
+  $("#clist").innerHTML=a.length?a.map(cCard).join(""):`<div class="empty">Ainda não há composições. Clica em “Nova composição” para criar a primeira.</div>`;
+}
+function cCard(c){
+  const[r,o]=totals(c);
+  const wp=(c.entries||[]).map(e=>{const w=resB(e)?.slots?.weapon;return w?ico(w,44):""}).join("");
+  return`<article class="card"><div class="row" style="justify-content:space-between"><h3>${esc(c.name)}</h3><span class="tag ${c._g?"g":""}">${c._g?"Guilda":"Minha"}</span></div>
+  <div class="row"><span class="tag">${esc(c.category)}</span><span class="tag">${r} pessoas${o?` (+${o} opcionais)`:""}</span>${c.date?`<span class="tag">${esc(c.date)}</span>`:""}${c.author?`<span class="tag">por ${esc(c.author)}</span>`:""}</div>
+  ${c.tags?`<div class="row">${c.tags.split(",").map(t=>t.trim()).filter(Boolean).map(t=>`<span class="tag">#${esc(t)}</span>`).join("")}</div>`:""}
+  <div class="items">${wp}</div>${c.desc?`<p>${esc(c.desc)}</p>`:""}
+  <div class="row"><button class="btn pri" data-a="view" data-id="${c.id}">Ver</button><button class="btn" data-a="share" data-id="${c.id}">Copiar link</button>
+  <button class="btn" data-a="edit" data-id="${c.id}">${c._g?"Duplicar":"Editar"}</button>${c._g?"":`<button class="btn danger" data-a="del" data-id="${c.id}">Apagar</button>`}</div></article>`;
+}
+$("#clist").addEventListener("click",async e=>{
+  const t=e.target.closest("button");if(!t)return;const c=allC().find(x=>x.id===t.dataset.id);if(!c)return;
+  const a=t.dataset.a;
+  if(a==="view")compView(c,false);
+  if(a==="edit")openCEd(c._g?{...c,id:null,_g:0,name:c.name+" (cópia)"}:c);
+  if(a==="del"&&confirm("Apagar esta composição?")){lcomps=lcomps.filter(x=>x.id!==c.id);storeC();renderC()}
+  if(a==="share"){const{_g,...o}=c;o.entries=(o.entries||[]).map(x=>{const y={...x};if(y.g)delete y.build;return y});
+    const u=location.href.split("#")[0]+"#c="+await enc(o);navigator.clipboard?.writeText(u).then(()=>toast("Link copiado"),()=>prompt("Copia o link:",u))}
+});
+
+function compView(c,tmp){
+  cv=c;const[r,o]=totals(c);
+  $("#cvt").textContent=c.name;
+  $("#cvmeta").innerHTML=`<span class="tag">${esc(c.category)}</span><span class="tag">${r} pessoas${o?` (+${o} opcionais)`:""}</span>${c.date?`<span class="tag">${esc(c.date)}</span>`:""}${c.author?`<span class="tag">por ${esc(c.author)}</span>`:""}`;
+  $("#cvdesc").textContent=c.desc||"";
+  $("#cvb").innerHTML=(c.entries||[]).map(e=>{const b=resB(e);
+    if(!b)return`<div class="vb"><span class="msg">Build não encontrada (${esc(e.ref)}). Pode ter sido removida da guilda.</span></div>`;
+    return`<div class="vb"><div class="row"><strong>${e.qty}× ${esc(b.name)}</strong>${e.opt?'<span class="tag g">opcional</span>':""}<span class="tag">${esc(b.type)}</span></div>${e.note?`<p class="msg" style="margin:2px 0">${esc(e.note)}</p>`:""}<div class="items">${SLOTS.map(([k])=>b.slots?.[k]?ico(b.slots[k],44,chosen(b,k)):"").join("")}</div></div>`}).join("")||`<p class="msg">Esta composição ainda não tem builds.</p>`;
+  $("#cvn").innerHTML=needs(c).map(x=>`<div class="vi">${ico(x.id,44)}<div><strong>${esc(nameOf(x.id))}</strong><span class="msg">${tierTxt(x.id)}</span></div><span class="qty">×${x.r}${x.o?` <small>(+${x.o} opc.)</small>`:""}</span></div>`).join("");
+  $("#cv-save").hidden=!tmp;$("#cv").showModal();
+}
+$("#cv-close").onclick=()=>$("#cv").close();
+$("#cv-copy").onclick=()=>{const t=cv.name+"\n"+needs(cv).map(x=>`${x.r}x ${tierTxt(x.id)} ${nameOf(x.id)}${x.o?` (+${x.o} opcional)`:""}`).join("\n");
+  navigator.clipboard?.writeText(t).then(()=>toast("Lista copiada"),()=>prompt("Copia a lista:",t))};
+$("#cv-save").onclick=()=>{lcomps.unshift({...cv,id:"c"+Date.now().toString(36),created:Date.now()});storeC();renderC();$("#cv").close();showTab("comps");toast("Composição guardada")};
+
+function openCEd(c){
+  ccur=JSON.parse(JSON.stringify(c||{entries:[]}));ccur.entries=ccur.entries||[];
+  $("#cet").textContent=ccur.id?"Editar composição":"Nova composição";
+  $("#c-name").value=ccur.name||"";$("#c-cat").value=ccur.category||CATS[0];$("#c-date").value=ccur.date||"";
+  $("#c-tags").value=ccur.tags||"";$("#c-desc").value=ccur.desc||"";$("#c-author").value=ccur.author||localStorage.getItem("vg-author")||"";
+  drawEntries();$("#ce").showModal();
+}
+function sumC(){const[r,o]=totals(ccur);$("#c-sum").textContent=`${r} pessoas${o?` (+${o} opcionais)`:""}`}
+function drawEntries(){
+  $("#c-entries").innerHTML=ccur.entries.map((e,i)=>{const b=resB(e),w=b?.slots?.weapon;
+    return`<div class="erow">${w?ico(w,44):'<span class="ico" style="--s:44px"></span>'}<strong class="en">${esc(b?.name||"Build não encontrada")}</strong>
+    <label class="qt">Pessoas<input type="number" min="1" max="50" value="${e.qty}" data-i="${i}" data-f="qty"></label>
+    <label class="ck"><input type="checkbox" ${e.opt?"checked":""} data-i="${i}" data-f="opt"> Opcional</label>
+    <input class="note" placeholder="Nota (função, quem leva…)" maxlength="120" value="${esc(e.note||"")}" data-i="${i}" data-f="note" aria-label="Nota">
+    <button type="button" class="btn danger" data-del="${i}" aria-label="Remover build">✕</button></div>`}).join("")||`<p class="msg">Ainda não há builds. Clica em “Adicionar build”.</p>`;
+  sumC();
+}
+$("#c-entries").addEventListener("input",e=>{const i=e.target.dataset.i,f=e.target.dataset.f;if(i==null)return;const en=ccur.entries[+i];
+  if(f==="qty")en.qty=Math.max(1,Math.min(50,+e.target.value||1));if(f==="opt")en.opt=e.target.checked;if(f==="note")en.note=e.target.value;sumC()});
+$("#c-entries").addEventListener("click",e=>{const b=e.target.closest("[data-del]");if(b){ccur.entries.splice(+b.dataset.del,1);drawEntries()}});
+function pickBuilds(){
+  const q=$("#cp-q").value.toLowerCase();
+  const a=all().filter(b=>!q||(b.name+" "+b.author+" "+b.type).toLowerCase().includes(q));
+  $("#cp-list").innerHTML=a.length?a.map(b=>`<button type="button" class="pk-row" data-id="${b.id}">${b.slots?.weapon?ico(b.slots.weapon,44):""}<span><strong>${esc(b.name)}</strong><br><span class="msg">${esc(b.type)} · ${esc(b.size)} pessoas · ${b._g?"Guilda":"Minha"}</span></span></button>`).join(""):`<p class="msg">Ainda não há builds. Cria builds primeiro no separador “Builds”.</p>`;
+}
+$("#c-add").onclick=()=>{$("#cp-q").value="";pickBuilds();$("#cp").showModal()};
+$("#cp-q").addEventListener("input",pickBuilds);
+$("#cp-close").onclick=()=>$("#cp").close();
+$("#cp-list").addEventListener("click",e=>{const r=e.target.closest(".pk-row");if(!r)return;const b=all().find(x=>x.id===r.dataset.id);if(!b)return;
+  const{_g,...bb}=b;ccur.entries.push({ref:b.id,g:!!b._g,build:bb,qty:1,opt:false,note:""});$("#cp").close();drawEntries()});
+$("#c-cancel").onclick=()=>$("#ce").close();
+$("#c-save").onclick=()=>{
+  const name=$("#c-name").value.trim();if(!name){$("#c-name").focus();return toast("Dá um título à composição")}
+  Object.assign(ccur,{name,category:$("#c-cat").value,date:$("#c-date").value,tags:$("#c-tags").value.trim(),desc:$("#c-desc").value.trim(),author:$("#c-author").value.trim()});
+  localStorage.setItem("vg-author",ccur.author);
+  if(ccur.id)lcomps=lcomps.map(x=>x.id===ccur.id?ccur:x);else{ccur.id="c"+Date.now().toString(36);ccur.created=Date.now();lcomps.unshift(ccur)}
+  storeC();$("#ce").close();renderC();toast("Composição guardada");
+};
+$("#cnew").onclick=()=>openCEd(null);
+["#cq","#cc"].forEach(x=>$(x).addEventListener("input",renderC));
+$("#cexp").onclick=()=>{if(!lcomps.length)return toast("Ainda não tens composições");
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(lcomps,null,2)],{type:"application/json"}));a.download="comps.json";a.click()};
+$("#cimp").onclick=()=>{const i=document.createElement("input");i.type="file";i.accept=".json";
+  i.onchange=async()=>{try{const d=JSON.parse(await i.files[0].text());if(!Array.isArray(d))throw 0;
+    d.forEach(c=>{if(c&&c.name&&!lcomps.some(x=>x.id===c.id))lcomps.push({...c,id:c.id||"c"+Math.random().toString(36).slice(2)})});storeC();renderC();toast("Importado")}catch{toast("Ficheiro inválido")}};i.click()};
+
+// ---- separadores ----
+function showTab(t){
+  document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("on",b.dataset.t===t));
+  $("#tab-builds").hidden=t!=="builds";$("#tab-comps").hidden=t!=="comps";$("#hb").hidden=t!=="builds";
+}
+document.querySelectorAll(".tab").forEach(b=>b.onclick=()=>showTab(b.dataset.t));
+
 // ---- importar / exportar ----
 $("#exp").onclick=()=>{if(!local.length)return toast("Ainda não tens builds");
   const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(local,null,2)],{type:"application/json"}));a.download="builds.json";a.click()};
@@ -302,10 +481,14 @@ $("#imp").onclick=()=>{const i=document.createElement("input");i.type="file";i.a
   $("#f-type").innerHTML=TYPES.map(t=>`<option>${t}</option>`).join("");
   $("#ft").innerHTML=`<option value="">Todos os conteúdos</option>`+TYPES.map(t=>`<option>${t}</option>`).join("");
   ["#q","#ft","#fs","#fo"].forEach(s=>$(s).addEventListener("input",render));
-  local=load();
+  local=load();lcomps=loadC();
+  $("#c-cat").innerHTML=CATS.map(t=>`<option>${t}</option>`).join("");
+  $("#cc").innerHTML=`<option value="">Todas as categorias</option>`+CATS.map(t=>`<option>${t}</option>`).join("");
   try{const r=await fetch("builds.json",{cache:"no-store"});if(r.ok)guild=await r.json()}catch{}
+  try{const r=await fetch("comps.json",{cache:"no-store"});if(r.ok)gcomps=await r.json()}catch{}
   try{const r=await fetch("spells.json");if(r.ok)SP=await r.json()}catch{}
-  render();
+  render();renderC();
+  if(location.hash.startsWith("#c=")){try{showTab("comps");compView(await dec(location.hash.slice(3)),true)}catch{}}
   if(location.hash.startsWith("#b=")){try{const b=JSON.parse(decodeURIComponent(escape(atob(location.hash.slice(3)))));openEd({...b,id:null})}catch{}}
   loadItems();
 })();
