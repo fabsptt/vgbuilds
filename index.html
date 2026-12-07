@@ -92,24 +92,26 @@ h3.sec{font-size:19px;margin:6px 0 8px;color:var(--brass)}
 .qty{margin-left:auto;font:700 18px Alegreya,serif;color:var(--brass);white-space:nowrap}
 .pk-row{display:flex;gap:10px;align-items:center;width:100%;text-align:left;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px;margin-bottom:6px;color:var(--text);font:inherit;cursor:pointer}
 .pk-row:hover{border-color:var(--brass)}
+.steps{margin:6px 0 14px;padding-left:20px;color:var(--mute)}
+.steps b{color:var(--text)}
 @media (prefers-reduced-motion:no-preference){.card{transition:border-color .15s}.card:hover{border-color:var(--brass)}}
 </style>
 </head>
 <body>
 <header>
-  <div><h1>Velha Guarda · Builds</h1><p>As builds da guilda para Albion Online.</p></div>
-  <div class="row" id="hb">
+  <div><h1>Velha Guarda · Builds</h1><p>Planeia os eventos da guilda e prepara as builds de cada um.</p></div>
+  <div class="row" id="hb" hidden>
     <button class="btn" id="imp">Importar</button>
     <button class="btn" id="exp">Exportar as minhas</button>
     <button class="btn pri" id="new">Nova build</button>
   </div>
 </header>
 <nav class="tabs" aria-label="Secções">
-  <button class="tab on" data-t="builds">Builds</button>
-  <button class="tab" data-t="comps">Composições de grupo</button>
+  <button class="tab on" data-t="comps">Planear evento</button>
+  <button class="tab" data-t="builds">Biblioteca de builds</button>
 </nav>
 <main>
-<section id="tab-builds">
+<section id="tab-builds" hidden>
   <div class="filters">
     <input id="q" type="search" placeholder="Pesquisar por nome ou autor" aria-label="Pesquisar">
     <select id="ft" aria-label="Tipo de conteúdo"><option value="">Todos os conteúdos</option></select>
@@ -118,14 +120,14 @@ h3.sec{font-size:19px;margin:6px 0 8px;color:var(--brass)}
   </div>
   <div class="grid" id="list"></div>
 </section>
-<section id="tab-comps" hidden>
-  <p class="msg" style="margin:4px 0 12px">Junta builds numa composição para um evento, marca as opcionais e vê a lista de itens que a guilda precisa de ter.</p>
+<section id="tab-comps">
+  <ol class="steps"><li><b>Cria o evento</b> com título e data.</li><li><b>Adiciona builds</b>: escolhe uma que já existe ou cria uma nova na hora.</li><li><b>Copia a lista de itens</b> e cola no Discord.</li></ol>
   <div class="filters">
+    <button class="btn pri" id="cnew">Criar evento</button>
     <input id="cq" type="search" placeholder="Pesquisar por nome, tag ou autor" aria-label="Pesquisar composições">
     <select id="cc" aria-label="Categoria"><option value="">Todas as categorias</option></select>
     <button class="btn" id="cimp">Importar</button>
     <button class="btn" id="cexp">Exportar as minhas</button>
-    <button class="btn pri" id="cnew">Nova composição</button>
   </div>
   <div class="grid" id="clist"></div>
 </section>
@@ -165,7 +167,7 @@ h3.sec{font-size:19px;margin:6px 0 8px;color:var(--brass)}
 </div></dialog>
 
 <dialog id="ce"><div class="dlg">
-  <h2 id="cet">Nova composição</h2>
+  <h2 id="cet">Novo evento</h2>
   <div class="fields">
     <label>Título<input id="c-name" maxlength="90" placeholder="Ex.: Dungeons abissais de sábado"></label>
     <label>Categoria<select id="c-cat"></select></label>
@@ -176,12 +178,14 @@ h3.sec{font-size:19px;margin:6px 0 8px;color:var(--brass)}
   <label>Descrição<textarea id="c-desc" rows="3" maxlength="800" placeholder="Ponto de encontro, regras, loot split…"></textarea></label>
   <div class="row" style="justify-content:space-between"><h3 class="sec" style="margin:0">Builds do grupo</h3><span class="tag g" id="c-sum"></span></div>
   <div id="c-entries"></div>
-  <div><button class="btn" id="c-add">Adicionar build</button></div>
-  <div class="row" style="justify-content:flex-end"><button class="btn" id="c-cancel">Cancelar</button><button class="btn pri" id="c-save">Guardar composição</button></div>
+  <div><button class="btn pri" id="c-add">＋ Adicionar build</button></div>
+  <div class="row" style="justify-content:flex-end"><button class="btn" id="c-cancel">Cancelar</button><button class="btn pri" id="c-save">Guardar evento</button></div>
 </div></dialog>
 
 <dialog id="cp"><div class="dlg">
-  <h2>Adicionar build</h2>
+  <h2>Adicionar build ao evento</h2>
+  <button class="btn pri" id="cp-new">＋ Criar uma build nova</button>
+  <p class="msg" style="margin:0">Ou escolhe uma que já existe:</p>
   <input id="cp-q" type="search" placeholder="Pesquisar builds" aria-label="Pesquisar builds">
   <div id="cp-list" style="max-height:50vh;overflow:auto"></div>
   <div class="row" style="justify-content:flex-end"><button class="btn" id="cp-close">Fechar</button></div>
@@ -310,13 +314,14 @@ $("#p-res").addEventListener("click",e=>{const b=e.target.closest("button");if(!
   $("#pk").close();drawSlots()});
 $("#p-clear").onclick=()=>{delete cur.slots[curSlot];delete cur.spells[curSlot];delete cur.alts[curSlot];$("#pk").close();drawSlots()};
 $("#p-close").onclick=()=>$("#pk").close();
-$("#cancel").onclick=()=>$("#ed").close();
+$("#cancel").onclick=()=>{pendingComp=false;$("#ed").close()};
 $("#save").onclick=()=>{
   const name=$("#f-name").value.trim();if(!name){$("#f-name").focus();return toast("Dá um nome à build")}
   Object.assign(cur,{name,author:$("#f-author").value.trim(),type:$("#f-type").value,size:+$("#f-size").value||1,desc:$("#f-desc").value.trim()});
   localStorage.setItem("vg-author",cur.author);
   if(cur.id)local=local.map(x=>x.id===cur.id?cur:x);else{cur.id="b"+Date.now().toString(36);cur.created=Date.now();local.unshift(cur)}
   store();$("#ed").close();render();toast("Build guardada");
+  if(pendingComp){pendingComp=false;const{_g,...bb}=cur;ccur.entries.push({ref:cur.id,g:false,build:bb,qty:1,opt:false,note:""});drawEntries()}
 };
 $("#new").onclick=()=>openEd(null);
 
@@ -378,13 +383,13 @@ async function dec(t){const u=Uint8Array.from(atob(t.replace(/-/g,"+").replace(/
 function renderC(){
   const q=$("#cq").value.toLowerCase(),fc=$("#cc").value;
   const a=allC().filter(c=>(!q||(c.name+" "+(c.tags||"")+" "+(c.author||"")).toLowerCase().includes(q))&&(!fc||c.category===fc)).sort((x,y)=>(y.created||0)-(x.created||0));
-  $("#clist").innerHTML=a.length?a.map(cCard).join(""):`<div class="empty">Ainda não há composições. Clica em “Nova composição” para criar a primeira.</div>`;
+  $("#clist").innerHTML=a.length?a.map(cCard).join(""):`<div class="empty">Ainda não há eventos. Clica em “Criar evento” para começares.</div>`;
 }
 function cCard(c){
   const[r,o]=totals(c);
   const wp=(c.entries||[]).map(e=>{const w=resB(e)?.slots?.weapon;return w?ico(w,44):""}).join("");
   return`<article class="card"><div class="row" style="justify-content:space-between"><h3>${esc(c.name)}</h3><span class="tag ${c._g?"g":""}">${c._g?"Guilda":"Minha"}</span></div>
-  <div class="row"><span class="tag">${esc(c.category)}</span><span class="tag">${r} pessoas${o?` (+${o} opcionais)`:""}</span>${c.date?`<span class="tag">${esc(c.date)}</span>`:""}${c.author?`<span class="tag">por ${esc(c.author)}</span>`:""}</div>
+  <div class="row"><span class="tag">${esc(c.category)}</span><span class="tag">${r} ${r===1?"pessoa":"pessoas"}${o?` (+${o} opcionais)`:""}</span>${c.date?`<span class="tag">${esc(c.date)}</span>`:""}${c.author?`<span class="tag">por ${esc(c.author)}</span>`:""}</div>
   ${c.tags?`<div class="row">${c.tags.split(",").map(t=>t.trim()).filter(Boolean).map(t=>`<span class="tag">#${esc(t)}</span>`).join("")}</div>`:""}
   <div class="items">${wp}</div>${c.desc?`<p>${esc(c.desc)}</p>`:""}
   <div class="row"><button class="btn pri" data-a="view" data-id="${c.id}">Ver</button><button class="btn" data-a="share" data-id="${c.id}">Copiar link</button>
@@ -403,7 +408,7 @@ $("#clist").addEventListener("click",async e=>{
 function compView(c,tmp){
   cv=c;const[r,o]=totals(c);
   $("#cvt").textContent=c.name;
-  $("#cvmeta").innerHTML=`<span class="tag">${esc(c.category)}</span><span class="tag">${r} pessoas${o?` (+${o} opcionais)`:""}</span>${c.date?`<span class="tag">${esc(c.date)}</span>`:""}${c.author?`<span class="tag">por ${esc(c.author)}</span>`:""}`;
+  $("#cvmeta").innerHTML=`<span class="tag">${esc(c.category)}</span><span class="tag">${r} ${r===1?"pessoa":"pessoas"}${o?` (+${o} opcionais)`:""}</span>${c.date?`<span class="tag">${esc(c.date)}</span>`:""}${c.author?`<span class="tag">por ${esc(c.author)}</span>`:""}`;
   $("#cvdesc").textContent=c.desc||"";
   $("#cvb").innerHTML=(c.entries||[]).map(e=>{const b=resB(e);
     if(!b)return`<div class="vb"><span class="msg">Build não encontrada (${esc(e.ref)}). Pode ter sido removida da guilda.</span></div>`;
@@ -418,19 +423,19 @@ $("#cv-save").onclick=()=>{lcomps.unshift({...cv,id:"c"+Date.now().toString(36),
 
 function openCEd(c){
   ccur=JSON.parse(JSON.stringify(c||{entries:[]}));ccur.entries=ccur.entries||[];
-  $("#cet").textContent=ccur.id?"Editar composição":"Nova composição";
+  $("#cet").textContent=ccur.id?"Editar evento":"Novo evento";
   $("#c-name").value=ccur.name||"";$("#c-cat").value=ccur.category||CATS[0];$("#c-date").value=ccur.date||"";
   $("#c-tags").value=ccur.tags||"";$("#c-desc").value=ccur.desc||"";$("#c-author").value=ccur.author||localStorage.getItem("vg-author")||"";
   drawEntries();$("#ce").showModal();
 }
-function sumC(){const[r,o]=totals(ccur);$("#c-sum").textContent=`${r} pessoas${o?` (+${o} opcionais)`:""}`}
+function sumC(){const[r,o]=totals(ccur);$("#c-sum").textContent=`${r} ${r===1?"pessoa":"pessoas"}${o?` (+${o} opcionais)`:""}`}
 function drawEntries(){
   $("#c-entries").innerHTML=ccur.entries.map((e,i)=>{const b=resB(e),w=b?.slots?.weapon;
     return`<div class="erow">${w?ico(w,44):'<span class="ico" style="--s:44px"></span>'}<strong class="en">${esc(b?.name||"Build não encontrada")}</strong>
     <label class="qt">Pessoas<input type="number" min="1" max="50" value="${e.qty}" data-i="${i}" data-f="qty"></label>
     <label class="ck"><input type="checkbox" ${e.opt?"checked":""} data-i="${i}" data-f="opt"> Opcional</label>
     <input class="note" placeholder="Nota (função, quem leva…)" maxlength="120" value="${esc(e.note||"")}" data-i="${i}" data-f="note" aria-label="Nota">
-    <button type="button" class="btn danger" data-del="${i}" aria-label="Remover build">✕</button></div>`}).join("")||`<p class="msg">Ainda não há builds. Clica em “Adicionar build”.</p>`;
+    <button type="button" class="btn danger" data-del="${i}" aria-label="Remover build">✕</button></div>`}).join("")||`<p class="msg">Este evento ainda não tem builds. Clica em “＋ Adicionar build” para escolher ou criar uma.</p>`;
   sumC();
 }
 $("#c-entries").addEventListener("input",e=>{const i=e.target.dataset.i,f=e.target.dataset.f;if(i==null)return;const en=ccur.entries[+i];
@@ -439,11 +444,13 @@ $("#c-entries").addEventListener("click",e=>{const b=e.target.closest("[data-del
 function pickBuilds(){
   const q=$("#cp-q").value.toLowerCase();
   const a=all().filter(b=>!q||(b.name+" "+b.author+" "+b.type).toLowerCase().includes(q));
-  $("#cp-list").innerHTML=a.length?a.map(b=>`<button type="button" class="pk-row" data-id="${b.id}">${b.slots?.weapon?ico(b.slots.weapon,44):""}<span><strong>${esc(b.name)}</strong><br><span class="msg">${esc(b.type)} · ${esc(b.size)} pessoas · ${b._g?"Guilda":"Minha"}</span></span></button>`).join(""):`<p class="msg">Ainda não há builds. Cria builds primeiro no separador “Builds”.</p>`;
+  $("#cp-list").innerHTML=a.length?a.map(b=>`<button type="button" class="pk-row" data-id="${b.id}">${b.slots?.weapon?ico(b.slots.weapon,44):""}<span><strong>${esc(b.name)}</strong><br><span class="msg">${esc(b.type)} · ${esc(b.size)} pessoas · ${b._g?"Guilda":"Minha"}</span></span></button>`).join(""):`<p class="msg">Ainda não há builds guardadas. Usa o botão “Criar uma build nova” acima.</p>`;
 }
 $("#c-add").onclick=()=>{$("#cp-q").value="";pickBuilds();$("#cp").showModal()};
 $("#cp-q").addEventListener("input",pickBuilds);
 $("#cp-close").onclick=()=>$("#cp").close();
+let pendingComp=false;
+$("#cp-new").onclick=()=>{pendingComp=true;$("#cp").close();openEd(null)};
 $("#cp-list").addEventListener("click",e=>{const r=e.target.closest(".pk-row");if(!r)return;const b=all().find(x=>x.id===r.dataset.id);if(!b)return;
   const{_g,...bb}=b;ccur.entries.push({ref:b.id,g:!!b._g,build:bb,qty:1,opt:false,note:""});$("#cp").close();drawEntries()});
 $("#c-cancel").onclick=()=>$("#ce").close();
@@ -487,7 +494,7 @@ $("#imp").onclick=()=>{const i=document.createElement("input");i.type="file";i.a
   try{const r=await fetch("builds.json",{cache:"no-store"});if(r.ok)guild=await r.json()}catch{}
   try{const r=await fetch("comps.json",{cache:"no-store"});if(r.ok)gcomps=await r.json()}catch{}
   try{const r=await fetch("spells.json");if(r.ok)SP=await r.json()}catch{}
-  render();renderC();
+  render();renderC();showTab("comps");
   if(location.hash.startsWith("#c=")){try{showTab("comps");compView(await dec(location.hash.slice(3)),true)}catch{}}
   if(location.hash.startsWith("#b=")){try{const b=JSON.parse(decodeURIComponent(escape(atob(location.hash.slice(3)))));openEd({...b,id:null})}catch{}}
   loadItems();

@@ -6,15 +6,21 @@ B = "https://raw.githubusercontent.com/ao-data/ao-bin-dumps/master/"
 get = lambda f: json.load(urllib.request.urlopen(B + f))
 items = get("items.json")["items"]
 by = {}
-for k in ("weapon", "equipmentitem"):
+for k in ("weapon", "equipmentitem", "transformationweapon"):
     for x in items.get(k, []):
         by[x["@uniquename"]] = x
+def lst(v): return [] if v is None else ([v] if isinstance(v, dict) else v)
 def spells(name, depth=0):
     x = by.get(name); l = x.get("craftingspelllist") if x else None
-    if not l or depth > 6: return None
-    if "@reference" in l: return spells(l["@reference"], depth + 1)
-    cs = l.get("craftspell") or []
-    return [cs] if isinstance(cs, dict) else cs
+    if not l or depth > 8: return None
+    if "@reference" in l:  # herda a lista e aplica o que este item remove/acrescenta
+        base_l = spells(l["@reference"], depth + 1) or []
+        rem = {r["@uniquename"] for r in lst(l.get("removespell"))}
+        out = [c for c in base_l if c["@uniquename"] not in rem]
+        for c in lst(l.get("craftspell")):
+            out = [o for o in out if o["@uniquename"] != c["@uniquename"]] + [c]
+        return out
+    return lst(l.get("craftspell"))
 best = {}
 for name in by:
     m = re.match(r"T(\d)_(.+)", name)
