@@ -226,7 +226,8 @@ function ico(id,sz,sp=[]){
 const chosen=(b,k)=>(b.spells?.[k]||[]).filter(Boolean);
 
 // ---- imagens: se uma falhar, tenta alternativas e, no fim, mostra o nome ----
-const PH=t=>"data:image/svg+xml,"+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" rx="8" fill="#364457"/><text x="32" y="36" font-size="9" fill="#ebe4d2" text-anchor="middle" font-family="sans-serif">${String(t).replace(/[<&>]/g,"").slice(0,11)}</text></svg>`);
+const PH=t=>{const w=String(t).replace(/[<&>]/g,"").split(/\s+/);const L=[];let c="";for(const x of w){if((c+" "+x).trim().length>11&&c){L.push(c);c=x}else c=(c+" "+x).trim()}L.push(c);
+  return"data:image/svg+xml,"+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" rx="8" fill="#364457"/>${L.slice(0,3).map((l,i)=>`<text x="32" y="${26+i*11}" font-size="9" fill="#ebe4d2" text-anchor="middle" font-family="sans-serif">${l.slice(0,12)}</text>`).join("")}</svg>`)};
 document.addEventListener("error",e=>{
   const im=e.target;if(!(im instanceof HTMLImageElement)||!im.src.includes("render.albiononline.com"))return;
   const m=im.src.match(/\/v1\/(item|spell)\/([^.?]+)\.png/);if(!m)return;
@@ -253,13 +254,16 @@ const slotOf=b=>{b=b.replace(/^UNIQUE_/,"");
   if(/^CAPEITEM_/.test(b))return"cape";if(/^BAG/.test(b))return"bag";if(/^MOUNT_/.test(b))return"mount";
   if(/^MEAL_/.test(b))return"food";if(/^POTION_/.test(b))return"potion";return null};
 async function loadItems(){
+  try{const r=await fetch("items.json");if(r.ok){const a=await r.json();
+    items=a.map(x=>({b:x.b,n:x.n,slot:x.s,t:x.t.length>0,tiers:new Set(x.t),ench:new Set([0,...x.e])})).sort((x,y)=>x.n.localeCompare(y.n));
+    items.forEach(i=>byBase.set(i.b,i));$("#itemsmsg").textContent="";return}}catch{}
   try{
     const txt=await (await fetch(ITEMS_URL)).text();
     const map=new Map();
     for(const ln of txt.split("\n")){
       const m=ln.match(/^\s*\d+:\s*(?:T(\d)_)?([A-Z0-9_]+?)(?:@(\d))?\s*:\s*(.+?)\s*$/);
       if(!m)continue;const[,t,base,en,nm]=m;
-      if(/(^|_)TOOL(_|$)|_LEVEL|QUESTITEM|TRASH/.test(base))continue;
+      if(/(^|_)TOOL(_|$)|_LEVEL|QUESTITEM|TRASH|VANITY/.test(base))continue;
       const slot=slotOf(base);if(!slot)continue;
       const key=(t?"":"U:")+base;let it=map.get(key);
       if(!it){it={b:base,t:!!t,n:nm.replace(/^(Beginner's|Novice's|Journeyman's|Adept's|Expert's|Master's|Grandmaster's|Elder's)\s+/,""),slot,tiers:new Set(),ench:new Set([0])};map.set(key,it)}

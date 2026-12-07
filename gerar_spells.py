@@ -55,3 +55,29 @@ def nome(i):
 names = {i: nome(i) for i in used}
 json.dump({"names": names, "items": out}, open("spells.json", "w", encoding="utf8"), ensure_ascii=False, separators=(",", ":"))
 print(len(out), "itens com habilidades;", len(names), "nomes")
+
+# ---- items.json: só equipamento real (com categoria de mercado), sem cosméticos ----
+txt = urllib.request.urlopen(B + "formatted/items.txt").read().decode("utf8")
+shop = {}
+for k in ("weapon", "equipmentitem", "transformationweapon", "mount", "consumableitem"):
+    for x in lst(items.get(k)):
+        if x.get("@shopcategory"): shop[x["@uniquename"]] = 1
+def slot_of(b):
+    b = re.sub(r"^UNIQUE_", "", b)
+    for pat, sl in ((r"(MAIN|2H)_", "weapon"), (r"OFF_", "offhand"), (r"HEAD_", "head"), (r"ARMOR_", "armor"), (r"SHOES_", "shoes"),
+                    (r"CAPEITEM_", "cape"), (r"BAG", "bag"), (r"MOUNT_", "mount"), (r"MEAL_", "food"), (r"POTION_", "potion")):
+        if re.match(pat, b): return sl
+agg = {}
+for ln in txt.split("\n"):
+    m = re.match(r"^\s*\d+:\s*(?:T(\d)_)?([A-Z0-9_]+?)(?:@(\d))?\s*:\s*(.+?)\s*$", ln)
+    if not m: continue
+    t, b, e, n = m.groups()
+    if re.search(r"(^|_)TOOL(_|$)|_LEVEL|QUESTITEM|TRASH|VANITY|(^|_)SKIN(_|$)", b) or not slot_of(b): continue
+    full = f"T{t}_{b}" if t else b
+    if full not in shop and f"T{t}_{b}" not in shop: continue
+    x = agg.setdefault(b, {"b": b, "n": re.sub(r"^(Beginner's|Novice's|Journeyman's|Adept's|Expert's|Master's|Grandmaster's|Elder's)\s+", "", n), "s": slot_of(b), "t": set(), "e": set()})
+    if t: x["t"].add(int(t))
+    if e: x["e"].add(int(e))
+res = sorted(({**x, "t": sorted(x["t"]), "e": sorted(x["e"])} for x in agg.values()), key=lambda x: x["n"])
+json.dump(res, open("items.json", "w", encoding="utf8"), ensure_ascii=False, separators=(",", ":"))
+print(len(res), "itens equipáveis em items.json")
