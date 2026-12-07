@@ -225,6 +225,22 @@ function ico(id,sz,sp=[]){
   return`<span class="ico" style="--s:${sz}px"><img loading="lazy" src="${ICON(id,Math.min(217,sz*2))}" alt="">${tag?`<b class="tier">${tag}</b>`:""}${sp.length?`<span class="sp">${sp.map(x=>`<img src="${SPICON(x,32)}" alt="" title="${esc(spName(x))}">`).join("")}</span>`:""}</span>`}
 const chosen=(b,k)=>(b.spells?.[k]||[]).filter(Boolean);
 
+// ---- imagens: se uma falhar, tenta alternativas e, no fim, mostra o nome ----
+const PH=t=>"data:image/svg+xml,"+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" rx="8" fill="#364457"/><text x="32" y="36" font-size="9" fill="#ebe4d2" text-anchor="middle" font-family="sans-serif">${String(t).replace(/[<&>]/g,"").slice(0,11)}</text></svg>`);
+document.addEventListener("error",e=>{
+  const im=e.target;if(!(im instanceof HTMLImageElement)||!im.src.includes("render.albiononline.com"))return;
+  const m=im.src.match(/\/v1\/(item|spell)\/([^.?]+)\.png/);if(!m)return;
+  const kind=m[1],id=decodeURIComponent(m[2]),n=+(im.dataset.fb||0);im.dataset.fb=n+1;
+  const tries=[`https://render.albiononline.com/v1/${kind}/${id}.png`];   // 1) sem o parâmetro de tamanho
+  if(kind==="item"){
+    const mm=id.match(/^T(\d)_(.+?)(?:@(\d))?$/);
+    if(mm){const[,t,b,en]=mm;if(en)tries.push(`https://render.albiononline.com/v1/item/T${t}_${b}.png`);   // 2) sem encantamento
+      [...(byBase.get(b)?.tiers||[])].sort((x,y)=>Math.abs(x-t)-Math.abs(y-t)).filter(x=>x!=t).forEach(x=>tries.push(`https://render.albiononline.com/v1/item/T${x}_${b}.png`))}  // 3) outros tiers
+  }
+  if(n<tries.length)im.src=tries[n];
+  else{im.alt=kind==="item"?nameOf(id):spName(id);im.title=im.alt;im.src=PH(im.alt)}
+},true);
+
 // ---- armazenamento ----
 const load=()=>{try{return JSON.parse(localStorage.getItem("vg-builds")||"[]")}catch{return[]}};
 const store=()=>{try{localStorage.setItem("vg-builds",JSON.stringify(local))}catch{}};
