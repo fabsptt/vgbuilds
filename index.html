@@ -162,6 +162,7 @@ h3.sec{font-size:19px;margin:6px 0 8px;color:var(--brass)}
   <div class="pick-res" id="p-res"></div>
   <div class="row" style="justify-content:space-between">
     <button class="btn danger" id="p-clear">Limpar slot</button>
+    <button class="btn" id="p-showall" hidden title="Alguns itens não têm ícone no jogo e estão escondidos">Mostrar itens sem ícone</button>
     <button class="btn" id="p-close">Fechar</button>
   </div>
 </div></dialog>
@@ -228,18 +229,34 @@ const chosen=(b,k)=>(b.spells?.[k]||[]).filter(Boolean);
 // ---- imagens: se uma falhar, tenta alternativas e, no fim, mostra o nome ----
 const PH=t=>{const w=String(t).replace(/[<&>]/g,"").split(/\s+/);const L=[];let c="";for(const x of w){if((c+" "+x).trim().length>11&&c){L.push(c);c=x}else c=(c+" "+x).trim()}L.push(c);
   return"data:image/svg+xml,"+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" rx="8" fill="#364457"/>${L.slice(0,3).map((l,i)=>`<text x="32" y="${26+i*11}" font-size="9" fill="#ebe4d2" text-anchor="middle" font-family="sans-serif">${l.slice(0,12)}</text>`).join("")}</svg>`)};
+let okImgs=0;const NOICON=new Set((()=>{try{return JSON.parse(localStorage.getItem("vg-noicon")||"[]")}catch{return[]}})());
+const CDN=id=>`https://albiononline2d.ams3.cdn.digitaloceanspaces.com/thumbnails/128/${id}`;
+const bust=u=>u+(u.includes("?")?"&":"?")+"r="+Date.now();
+document.addEventListener("load",e=>{const i=e.target;if(i instanceof HTMLImageElement&&/render\.albiononline|albiononline2d/.test(i.src))okImgs++},true);
 document.addEventListener("error",e=>{
-  const im=e.target;if(!(im instanceof HTMLImageElement)||!im.src.includes("render.albiononline.com"))return;
-  const m=im.src.match(/\/v1\/(item|spell)\/([^.?]+)\.png/);if(!m)return;
-  const kind=m[1],id=decodeURIComponent(m[2]),n=+(im.dataset.fb||0);im.dataset.fb=n+1;
-  const tries=[`https://render.albiononline.com/v1/${kind}/${id}.png`];   // 1) sem o parâmetro de tamanho
-  if(kind==="item"){
-    const mm=id.match(/^T(\d)_(.+?)(?:@(\d))?$/);
-    if(mm){const[,t,b,en]=mm;if(en)tries.push(`https://render.albiononline.com/v1/item/T${t}_${b}.png`);   // 2) sem encantamento
-      [...(byBase.get(b)?.tiers||[])].sort((x,y)=>Math.abs(x-t)-Math.abs(y-t)).filter(x=>x!=t).forEach(x=>tries.push(`https://render.albiononline.com/v1/item/T${x}_${b}.png`))}  // 3) outros tiers
+  const im=e.target;if(!(im instanceof HTMLImageElement)||!/render\.albiononline|albiononline2d/.test(im.src))return;
+  if(!im._plan){
+    const m=im.src.match(/\/v1\/(item|spell)\/([^.?]+)\.png/);if(!m)return;
+    const kind=m[1],id=decodeURIComponent(m[2]),R=x=>`https://render.albiononline.com/v1/${kind}/${x}.png`;
+    const plan=[{wait:1}];                                   // 1) o servidor pode estar a limitar pedidos: repete o mesmo URL passado um bocado
+    plan.push(R(id));                                         // 2) sem o parâmetro de tamanho
+    if(kind==="item"){
+      const mm=id.match(/^T(\d)_(.+?)(?:@(\d))?$/);
+      if(mm){const[,t,b,en]=mm;if(en)plan.push(R(`T${t}_${b}`));                                   // 3) sem encantamento
+        [...(byBase.get(b)?.tiers||[])].sort((x,y)=>Math.abs(x-t)-Math.abs(y-t)).filter(x=>x!=t).slice(0,3).forEach(x=>plan.push(R(`T${x}_${b}`)))}  // 4) outros tiers
+      plan.push(CDN(id));                                     // 5) outra fonte de imagens
+    }
+    im._plan=plan;im._i=0;im._kind=kind;im._id=id;im._orig=im.src;
   }
-  if(n<tries.length)im.src=tries[n];
-  else{im.alt=kind==="item"?nameOf(id):spName(id);im.title=im.alt;im.src=PH(im.alt)}
+  const st=im._plan[im._i++];
+  if(st&&st.wait){setTimeout(()=>{im.src=bust(im._orig)},700+Math.random()*1200);return}
+  if(st){im.src=st;return}
+  // esgotadas todas as tentativas
+  const nm=im._kind==="item"?nameOf(im._id):spName(im._id);im.alt=nm;im.title=nm;im.src=PH(nm);
+  const btn=im.closest("#p-res button");
+  if(btn&&okImgs>=5){                                         // só esconde se outras imagens estão a carregar (senão é a rede)
+    const b=base(im._id);NOICON.add(b);try{localStorage.setItem("vg-noicon",JSON.stringify([...NOICON]))}catch{}
+    btn.hidden=true;const h=$("#p-showall");if(h)h.hidden=false}
 },true);
 
 // ---- armazenamento ----
@@ -316,14 +333,15 @@ function drawSlots(){drawExtra();
     return`<button type="button" class="slot ${id?"":"empty-slot"}" data-k="${k}"><img src="${id?ICON(id,64):"data:image/svg+xml,"+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" rx="8" fill="#364457"/></svg>')}" alt=""><small>${l}${id?"<br>"+esc(id.replace(/^T(\d)_/,"T$1 ").replace(/_/g," ")):""}</small></button>`}).join("");
 }
 $("#slots").addEventListener("click",e=>{const b=e.target.closest(".slot");if(!b)return;curSlot=b.dataset.k;
-  $("#pkt").textContent="Escolher: "+SLOTS.find(s=>s[0]===curSlot)[1];$("#p-q").value="";$("#p-mode").value="main";pickRender();$("#pk").showModal();$("#p-q").focus()});
+  $("#pkt").textContent="Escolher: "+SLOTS.find(s=>s[0]===curSlot)[1];$("#p-q").value="";$("#p-mode").value="main";showAllIc=false;pickRender();$("#pk").showModal();$("#p-q").focus()});
 function itemId(i,t,en){
   if(!i.t)return i.b.startsWith("UNIQUE_")?i.b:i.b;
   const ts=[...i.tiers].sort((x,y)=>x-y);const tt=ts.includes(t)?t:ts.reduce((p,c)=>Math.abs(c-t)<Math.abs(p-t)?c:p,ts[0]);
   const e=i.ench.has(en)?en:0;return`T${tt}_${i.b}${e>0?"@"+e:""}`}
-function pickRender(){
+let showAllIc=false;
+function pickRender(){$("#p-showall").hidden=!NOICON.size||showAllIc;
   const q=$("#p-q").value.toLowerCase().trim(),t=+$("#p-t").value,en=+$("#p-e").value;
-  const all=items.filter(i=>i.slot===curSlot&&(!q||i.n.toLowerCase().includes(q)));
+  const all=items.filter(i=>i.slot===curSlot&&(showAllIc||!NOICON.has(i.b))&&(!q||i.n.toLowerCase().includes(q)));
   const r=all.slice(0,300);
   $("#p-res").innerHTML=r.length?r.map(i=>{const id=itemId(i,t,en);return`<button data-id="${id}" title="${esc(id)}"><img loading="lazy" src="${ICON(id,56)}" alt="">${esc(i.n)}</button>`}).join("")+(all.length>r.length?`<p class="msg">A mostrar ${r.length} de ${all.length}. Pesquisa para ver os outros.</p>`:""):`<p class="msg">${items.length?"Nenhum item encontrado.":"Lista de itens indisponível."}</p>`;
 }
@@ -332,6 +350,7 @@ $("#p-res").addEventListener("click",e=>{const b=e.target.closest("button");if(!
   if($("#p-mode").value==="alt"){const a=cur.alts[curSlot]=cur.alts[curSlot]||[];if(!a.includes(id)&&a.length<5)a.push(id)}
   else{if(cur.slots[curSlot]&&base(cur.slots[curSlot])!==base(id))delete cur.spells[curSlot];cur.slots[curSlot]=id}
   $("#pk").close();drawSlots()});
+$("#p-showall").onclick=()=>{showAllIc=true;pickRender()};
 $("#p-clear").onclick=()=>{delete cur.slots[curSlot];delete cur.spells[curSlot];delete cur.alts[curSlot];$("#pk").close();drawSlots()};
 $("#p-close").onclick=()=>$("#pk").close();
 $("#cancel").onclick=()=>{pendingComp=false;$("#ed").close()};
